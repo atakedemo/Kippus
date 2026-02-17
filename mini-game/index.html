@@ -1,0 +1,201 @@
+<!doctype html>
+<html lang="ja">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>コインキャッチゲーム</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        margin: 0;
+        font-family: "Segoe UI", "Hiragino Sans", sans-serif;
+        background: radial-gradient(circle at top, #1d3557 0%, #0b132b 65%);
+        color: #f1faee;
+        min-height: 100vh;
+        display: grid;
+        place-items: center;
+      }
+      .container {
+        width: min(92vw, 560px);
+      }
+      h1 {
+        margin: 0 0 8px;
+        text-align: center;
+        font-size: 1.6rem;
+      }
+      .hud {
+        display: flex;
+        justify-content: space-between;
+        margin-bottom: 8px;
+        font-weight: 700;
+      }
+      canvas {
+        width: 100%;
+        aspect-ratio: 4 / 3;
+        background: linear-gradient(#457b9d, #1d3557);
+        border: 2px solid #f1faee66;
+        border-radius: 12px;
+        display: block;
+      }
+      .controls {
+        margin-top: 10px;
+        text-align: center;
+        font-size: 0.95rem;
+        color: #d8f3dc;
+      }
+      button {
+        margin-top: 10px;
+        padding: 8px 16px;
+        border: 0;
+        border-radius: 8px;
+        background: #e63946;
+        color: #fff;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      button:hover {
+        filter: brightness(1.1);
+      }
+    </style>
+  </head>
+  <body>
+    <div class="container">
+      <h1>💰 コインキャッチ</h1>
+      <div class="hud">
+        <span id="score">スコア: 0</span>
+        <span id="time">残り: 30</span>
+      </div>
+      <canvas id="game" width="560" height="420" aria-label="coin catch game"></canvas>
+      <div class="controls">← → キーで移動 / 30秒でどれだけコインを取れるかチャレンジ！</div>
+      <div style="text-align:center"><button id="restart">リスタート</button></div>
+    </div>
+
+    <script>
+      const canvas = document.getElementById('game');
+      const ctx = canvas.getContext('2d');
+      const scoreEl = document.getElementById('score');
+      const timeEl = document.getElementById('time');
+      const restartBtn = document.getElementById('restart');
+
+      const basket = { x: 240, y: 378, w: 80, h: 18, speed: 7 };
+      let coins = [];
+      let score = 0;
+      let remaining = 30;
+      let leftPressed = false;
+      let rightPressed = false;
+      let gameOver = false;
+
+      function spawnCoin() {
+        coins.push({
+          x: Math.random() * (canvas.width - 20) + 10,
+          y: -10,
+          r: 10,
+          speed: 1.8 + Math.random() * 2.4,
+        });
+      }
+
+      function resetGame() {
+        score = 0;
+        remaining = 30;
+        gameOver = false;
+        coins = [];
+        basket.x = 240;
+        scoreEl.textContent = `スコア: ${score}`;
+        timeEl.textContent = `残り: ${remaining}`;
+      }
+
+      function update() {
+        if (gameOver) return;
+
+        if (leftPressed) basket.x -= basket.speed;
+        if (rightPressed) basket.x += basket.speed;
+        basket.x = Math.max(0, Math.min(canvas.width - basket.w, basket.x));
+
+        if (Math.random() < 0.04) spawnCoin();
+
+        coins.forEach((coin) => {
+          coin.y += coin.speed;
+
+          const caught =
+            coin.y + coin.r > basket.y &&
+            coin.y - coin.r < basket.y + basket.h &&
+            coin.x > basket.x &&
+            coin.x < basket.x + basket.w;
+
+          if (caught) {
+            coin.y = canvas.height + 100;
+            score += 10;
+            scoreEl.textContent = `スコア: ${score}`;
+          }
+        });
+
+        coins = coins.filter((coin) => coin.y < canvas.height + 30);
+      }
+
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+        ctx.fillStyle = '#8ecae6';
+        for (let i = 0; i < 3; i++) {
+          ctx.fillRect((i * 200 + 30) % canvas.width, 40 + i * 26, 120, 4);
+        }
+
+        ctx.fillStyle = '#ffb703';
+        coins.forEach((coin) => {
+          ctx.beginPath();
+          ctx.arc(coin.x, coin.y, coin.r, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.strokeStyle = '#ffd166';
+          ctx.lineWidth = 2;
+          ctx.stroke();
+        });
+
+        ctx.fillStyle = '#e63946';
+        ctx.fillRect(basket.x, basket.y, basket.w, basket.h);
+        ctx.fillStyle = '#f1faee';
+        ctx.fillRect(basket.x + 10, basket.y + 4, basket.w - 20, 5);
+
+        if (gameOver) {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.6)';
+          ctx.fillRect(0, 0, canvas.width, canvas.height);
+          ctx.fillStyle = '#fff';
+          ctx.textAlign = 'center';
+          ctx.font = 'bold 40px sans-serif';
+          ctx.fillText('終了！', canvas.width / 2, canvas.height / 2 - 15);
+          ctx.font = '24px sans-serif';
+          ctx.fillText(`最終スコア: ${score}`, canvas.width / 2, canvas.height / 2 + 25);
+        }
+      }
+
+      function loop() {
+        update();
+        draw();
+        requestAnimationFrame(loop);
+      }
+
+      setInterval(() => {
+        if (gameOver) return;
+        remaining -= 1;
+        timeEl.textContent = `残り: ${remaining}`;
+        if (remaining <= 0) gameOver = true;
+      }, 1000);
+
+      document.addEventListener('keydown', (e) => {
+        if (e.key === 'ArrowLeft') leftPressed = true;
+        if (e.key === 'ArrowRight') rightPressed = true;
+      });
+
+      document.addEventListener('keyup', (e) => {
+        if (e.key === 'ArrowLeft') leftPressed = false;
+        if (e.key === 'ArrowRight') rightPressed = false;
+      });
+
+      restartBtn.addEventListener('click', resetGame);
+
+      resetGame();
+      loop();
+    </script>
+  </body>
+</html>
